@@ -1,0 +1,473 @@
+# MikroTik VLAN and Inter-VLAN Routing Lab
+
+## 1. Project Overview
+
+This project demonstrates VLAN configuration, Layer 2 switching, trunk links, and Inter-VLAN Routing using MikroTik RouterOS 7 in an EVE-NG virtual lab environment.
+
+The lab consists of two MikroTik CHR routers and four VPCS clients. VLAN 10 and VLAN 20 are configured to understand network segmentation, VLAN tagging, access ports, trunk ports, and communication between different VLANs.
+
+The project is divided into two practical stages:
+
+- **Lab 01:** VLAN Configuration and Layer 2 Switching
+- **Lab 02:** Inter-VLAN Routing using MikroTik RouterOS 7
+
+## 2. Lab Environment
+
+| Component | Details |
+|---|---|
+| Network Emulator | EVE-NG |
+| Router Platform | MikroTik CHR |
+| Router OS | RouterOS 7 |
+| Client Devices | 4 × VPCS |
+| Switch/Router Devices | 2 × MikroTik CHR |
+| VLAN Technology | IEEE 802.1Q |
+| VLAN IDs | 10 and 20 |
+
+## 3. Network Topology
+
+```text
+                  MikroTik-1
+              (Layer 2 Switching)
+ 
+ PC-1 ---------------- ether2
+ VLAN 10               |
+                       |
+ PC-3 ---------------- ether3
+ VLAN 20               |
+                       |
+                    ether4
+                       ||
+                       || 802.1Q Trunk
+                       ||
+                    ether4
+                       |
+                  MikroTik-2
+             (Layer 2 + Layer 3)
+                       |
+ PC-2 ---------------- ether2
+ VLAN 10               |
+                       |
+ PC-4 ---------------- ether3
+ VLAN 20
+```
+
+### Port Assignments
+
+| Device | Interface | Mode | VLAN |
+|---|---|---|---|
+| MikroTik-1 | ether2 | Access | VLAN 10 |
+| MikroTik-1 | ether3 | Access | VLAN 20 |
+| MikroTik-1 | ether4 | Trunk | VLAN 10, 20 |
+| MikroTik-2 | ether2 | Access | VLAN 10 |
+| MikroTik-2 | ether3 | Access | VLAN 20 |
+| MikroTik-2 | ether4 | Trunk | VLAN 10, 20 |
+
+MikroTik-2 also provides Layer 3 gateway services for both VLANs.
+
+## 4. IP Addressing Plan
+
+| Device | VLAN | IP Address | Default Gateway |
+|---|---|---|---|
+| PC-1 | 10 | 192.168.10.11/24 | 192.168.10.1 |
+| PC-2 | 10 | 192.168.10.12/24 | 192.168.10.1 |
+| PC-3 | 20 | 192.168.20.11/24 | 192.168.20.1 |
+| PC-4 | 20 | 192.168.20.12/24 | 192.168.20.1 |
+
+### Gateway Configuration
+
+| VLAN | Network | Gateway |
+|---|---|---|
+| VLAN 10 | 192.168.10.0/24 | 192.168.10.1 |
+| VLAN 20 | 192.168.20.0/24 | 192.168.20.1 |
+
+---
+
+# LAB 01 – VLAN Configuration and Layer 2 Switching
+
+## 5. Objective
+
+The objective of this lab is to configure VLAN 10 and VLAN 20 on two MikroTik devices and establish Layer 2 connectivity between devices belonging to the same VLAN.
+
+This lab demonstrates:
+
+- VLAN creation using MikroTik Bridge VLAN Filtering.
+- Access port configuration.
+- Trunk port configuration.
+- PVID configuration.
+- IEEE 802.1Q VLAN tagging.
+- Layer 2 communication within the same VLAN.
+- Isolation between different VLANs.
+
+## 6. MikroTik-1 Configuration
+
+### Step 1: Create a Bridge
+
+```routeros
+/interface bridge
+add name=br-vlan vlan-filtering=no
+```
+
+### Step 2: Configure Bridge Ports
+
+```routeros
+/interface bridge port
+add bridge=br-vlan interface=ether2 pvid=10 ingress-filtering=yes frame-types=admit-only-untagged-and-priority-tagged
+
+add bridge=br-vlan interface=ether3 pvid=20 ingress-filtering=yes frame-types=admit-only-untagged-and-priority-tagged
+
+add bridge=br-vlan interface=ether4 ingress-filtering=yes frame-types=admit-only-vlan-tagged
+```
+
+Port details:
+
+- ether2: Access port for VLAN 10.
+- ether3: Access port for VLAN 20.
+- ether4: Trunk port carrying tagged VLAN 10 and VLAN 20 traffic.
+
+### Step 3: Configure Bridge VLAN Table
+
+```routeros
+/interface bridge vlan
+add bridge=br-vlan vlan-ids=10 tagged=ether4 untagged=ether2
+
+add bridge=br-vlan vlan-ids=20 tagged=ether4 untagged=ether3
+```
+
+### Step 4: Enable VLAN Filtering
+
+```routeros
+/interface bridge
+set br-vlan vlan-filtering=yes
+```
+
+MikroTik-1 is now configured as a Layer 2 VLAN-aware switch.
+
+## 7. MikroTik-2 Configuration – Layer 2 Switching
+
+### Step 1: Create a Bridge
+
+```routeros
+/interface bridge
+add name=br-vlan vlan-filtering=no
+```
+
+### Step 2: Configure Bridge Ports
+
+```routeros
+/interface bridge port
+add bridge=br-vlan interface=ether2 pvid=10 ingress-filtering=yes frame-types=admit-only-untagged-and-priority-tagged
+
+add bridge=br-vlan interface=ether3 pvid=20 ingress-filtering=yes frame-types=admit-only-untagged-and-priority-tagged
+
+add bridge=br-vlan interface=ether4 ingress-filtering=yes frame-types=admit-only-vlan-tagged
+```
+
+### Step 3: Configure Bridge VLAN Table
+
+```routeros
+/interface bridge vlan
+add bridge=br-vlan vlan-ids=10 tagged=ether4 untagged=ether2
+
+add bridge=br-vlan vlan-ids=20 tagged=ether4 untagged=ether3
+```
+
+### Step 4: Enable VLAN Filtering
+
+```routeros
+/interface bridge
+set br-vlan vlan-filtering=yes
+```
+
+At this stage, both MikroTik devices are configured for Layer 2 VLAN switching.
+
+## 8. VPCS IP Configuration – Lab 01
+
+Configure the following IP addresses on the four VPCS clients.
+
+**PC-1**
+
+```bash
+ip 192.168.10.11/24
+```
+
+**PC-2**
+
+```bash
+ip 192.168.10.12/24
+```
+
+**PC-3**
+
+```bash
+ip 192.168.20.11/24
+```
+
+**PC-4**
+
+```bash
+ip 192.168.20.12/24
+```
+
+No default gateway is required for the initial same-VLAN connectivity test.
+
+## 9. Lab 01 Connectivity Testing
+
+Run the following ping tests:
+
+| Source | Destination | Expected Result |
+|---|---|---|
+| PC-1 | PC-2 | Success |
+| PC-3 | PC-4 | Success |
+| PC-1 | PC-3 | Fail |
+| PC-2 | PC-4 | Fail |
+
+### Expected Behavior
+
+- PC-1 and PC-2 communicate through VLAN 10.
+- PC-3 and PC-4 communicate through VLAN 20.
+- VLAN 10 and VLAN 20 remain isolated because no Layer 3 routing is configured.
+
+**Lab 01 Status: Successfully completed and tested.**
+
+---
+
+# LAB 02 – Inter-VLAN Routing
+
+## 10. Objective
+
+The objective of this lab is to enable communication between VLAN 10 and VLAN 20 using MikroTik-2 as a Layer 3 router.
+
+MikroTik-1 continues operating as a Layer 2 switch, while MikroTik-2 performs both Layer 2 switching and Layer 3 routing.
+
+## 11. MikroTik-2 – Update Bridge VLAN Table
+
+To allow the MikroTik router CPU to access VLAN 10 and VLAN 20, the bridge interface must be included as a tagged member in the VLAN table.
+
+Run these commands on MikroTik-2:
+
+```routeros
+/interface bridge vlan
+set [find bridge=br-vlan vlan-ids=10] tagged=br-vlan,ether4
+
+set [find bridge=br-vlan vlan-ids=20] tagged=br-vlan,ether4
+```
+
+The resulting VLAN membership should be:
+
+| VLAN | Tagged Ports | Untagged Ports |
+|---|---|---|
+| VLAN 10 | br-vlan, ether4 | ether2 |
+| VLAN 20 | br-vlan, ether4 | ether3 |
+
+## 12. Create VLAN Interfaces
+
+Create Layer 3 VLAN interfaces on the bridge:
+
+```routeros
+/interface vlan
+add name=vlan10 interface=br-vlan vlan-id=10
+
+add name=vlan20 interface=br-vlan vlan-id=20
+```
+
+These interfaces allow MikroTik-2 to process traffic from the respective VLANs at Layer 3.
+
+## 13. Assign IP Addresses to VLAN Interfaces
+
+Configure the default gateway IP addresses:
+
+```routeros
+/ip address
+add address=192.168.10.1/24 interface=vlan10
+
+add address=192.168.20.1/24 interface=vlan20
+```
+
+MikroTik-2 now acts as the default gateway for both VLANs.
+
+### Connected Routes
+
+RouterOS automatically creates connected routes when the VLAN interfaces are active.
+
+Expected routes:
+
+```text
+192.168.10.0/24  -> vlan10
+192.168.20.0/24  -> vlan20
+```
+
+No static routes are required because both networks are directly connected to MikroTik-2.
+
+## 14. Update VPCS IP Configuration with Default Gateways
+
+Now configure the default gateway on all four VPCS clients.
+
+**PC-1**
+
+```bash
+ip 192.168.10.11/24 192.168.10.1
+```
+
+**PC-2**
+
+```bash
+ip 192.168.10.12/24 192.168.10.1
+```
+
+**PC-3**
+
+```bash
+ip 192.168.20.11/24 192.168.20.1
+```
+
+**PC-4**
+
+```bash
+ip 192.168.20.12/24 192.168.20.1
+```
+
+## 15. Inter-VLAN Connectivity Testing
+
+Test communication between different VLANs.
+
+| Source | Destination | Expected Result |
+|---|---|---|
+| PC-1 | PC-2 | Success |
+| PC-3 | PC-4 | Success |
+| PC-1 | PC-3 | Success |
+| PC-1 | PC-4 | Success |
+| PC-4 | PC-1 | Success |
+
+### Expected Behavior
+
+- VLAN 10 clients can communicate with VLAN 20 clients.
+- VLAN 20 clients can communicate with VLAN 10 clients.
+- MikroTik-2 routes traffic between the two VLAN networks.
+- MikroTik-1 transports VLAN traffic through the trunk link.
+
+**Lab 02 Status: Configuration and connectivity should be verified in the lab.**
+
+---
+
+# 16. Verification and Troubleshooting Commands
+
+Use these commands on MikroTik devices to inspect the configuration.
+
+### Bridge Configuration
+
+```routeros
+/interface bridge print
+```
+
+### Bridge Port Configuration
+
+```routeros
+/interface bridge port print
+```
+
+### Bridge VLAN Table
+
+```routeros
+/interface bridge vlan print
+```
+
+### MAC Address Table
+
+```routeros
+/interface bridge host print
+```
+
+### VLAN Interfaces
+
+```routeros
+/interface vlan print
+```
+
+### IP Address Configuration
+
+```routeros
+/ip address print
+```
+
+### Routing Table
+
+```routeros
+/ip route print
+```
+
+### Firewall Filter Rules
+
+```routeros
+/ip firewall filter print
+```
+
+If Inter-VLAN communication fails, check the firewall forward chain, VLAN membership, trunk configuration, gateway addresses, and bridge VLAN filtering settings.
+
+---
+
+# 17. Important Networking Concepts Learned
+
+| Concept | Description |
+|---|---|
+| VLAN | Logical network segmentation |
+| Access Port | Connects endpoint devices to a specific VLAN |
+| Trunk Port | Carries multiple VLANs using VLAN tags |
+| PVID | Assigns untagged ingress traffic to a VLAN |
+| 802.1Q | Ethernet VLAN tagging standard |
+| Bridge | Layer 2 switching domain in MikroTik |
+| VLAN Filtering | Enables VLAN-aware bridge forwarding |
+| MAC Learning | Learns source MAC addresses on bridge ports |
+| Default Gateway | Forwards traffic destined for other networks |
+| Inter-VLAN Routing | Enables communication between different VLANs |
+
+## 18. Packet Flow – Inter-VLAN Communication
+
+Example: PC-1 (VLAN 10) communicates with PC-3 (VLAN 20).
+
+1. PC-1 checks whether the destination IP belongs to its local subnet.
+2. Since PC-3 belongs to a different subnet, PC-1 sends the packet to its default gateway, 192.168.10.1.
+3. The Ethernet frame enters MikroTik-1 through the VLAN 10 access port.
+4. MikroTik-1 forwards the VLAN 10 frame through the trunk link with an 802.1Q VLAN tag.
+5. MikroTik-2 receives the tagged frame and delivers it to its VLAN 10 interface.
+6. MikroTik-2 performs Layer 3 routing and selects the connected VLAN 20 network.
+7. The router forwards the packet through VLAN 20.
+8. The frame travels through the trunk link and reaches MikroTik-1.
+9. MikroTik-1 forwards the frame through the VLAN 20 access port to PC-3.
+
+This demonstrates how Layer 2 switching and Layer 3 routing work together.
+
+## 19. Project Outcomes
+
+After completing these labs, I gained practical experience in:
+
+- Configuring VLANs on MikroTik RouterOS 7.
+- Creating and managing MikroTik bridges.
+- Configuring access and trunk ports.
+- Understanding PVID and 802.1Q VLAN tagging.
+- Implementing VLAN segmentation.
+- Enabling Bridge VLAN Filtering.
+- Understanding MAC address learning.
+- Configuring VLAN interfaces.
+- Assigning IP addresses to VLAN interfaces.
+- Configuring default gateways.
+- Implementing Inter-VLAN Routing.
+- Testing and troubleshooting network connectivity.
+
+## 20. Future Lab Plans
+
+- DHCP Server per VLAN
+- VLAN Security and Firewall Filtering
+- Management VLAN Configuration
+- Multiple Trunk Links
+- STP/RSTP and Loop Prevention
+- VLAN Troubleshooting and Packet Analysis
+
+---
+
+**Tools Used:** EVE-NG | MikroTik CHR | RouterOS 7 | VPCS
+
+**Project Type:** Hands-on Networking Lab
+
+**Focus Areas:** VLAN | Layer 2 Switching | 802.1Q | Trunking | Inter-VLAN Routing
+
+*This project is part of my practical networking learning journey using MikroTik RouterOS 7 and EVE-NG.*
